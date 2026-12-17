@@ -1,0 +1,39 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+  workflow_dispatch:
+  schedule: [{ cron: "0 5 * * 1" }]
+permissions: { contents: read }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install shellcheck and PyYAML
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck python3-yaml
+      - name: Lint shell scripts
+        run: shellcheck --severity=warning scripts/*.sh test/run-tests.sh
+      - name: Validate action and example YAML
+        run: |
+          python3 -c 'import sys,yaml; [yaml.safe_load(open(f)) for f in sys.argv[1:]]' \
+            check/action.yml extend/action.yml examples/testnet-workflow.yml examples/rootkeep.yaml
+      - name: Test action script
+        run: bash test/run-tests.sh
+
+  # Runs the check action on a GitHub runner against testnet (read-only): the native XLM asset contract.
+  testnet:
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: ttl
+        uses: ./check
+        with:
+          contract: CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC
+          rpc-url: https://soroban-testnet.stellar.org
+          fail-on: never
+      - name: The entry is live
+        run: test "${{ steps.ttl.outputs.exit-code }}" != "2"
