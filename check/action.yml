@@ -1,0 +1,39 @@
+name: Rootkeep check
+description: Report remaining TTL of Soroban contract storage entries and fail before they are archived.
+inputs:
+  config: { description: Path to rootkeep.yaml, required: false, default: "" }
+  contract: { description: Contract id (C...) to limit the run to, required: false, default: "" }
+  rpc-url: { description: Stellar RPC URL (overrides config), required: false, default: "" }
+  warn-days: { description: "Warn when fewer days remain (default: warnDays from config, else 30). Overrides the config.", required: false, default: "" }
+  fail-on: { description: "warn, expired or never", required: false, default: "warn" }
+  cli-ref: { description: "Branch, tag or commit SHA of Evergreen456/rootkeep-cli to build from source", required: false, default: "main" }
+  cli-version: { description: "Use this published rootkeep version from npm instead of building from source", required: false, default: "" }
+outputs:
+  exit-code:
+    description: Rootkeep exit code (0 ok, 1 warn, 2 expired/missing/error)
+    value: ${{ steps.run.outputs.exit-code }}
+  report-path:
+    description: Path of the JSON report written by the check
+    value: ${{ steps.run.outputs.report-path }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with: { node-version: 24 }
+    - id: cli
+      shell: bash
+      env:
+        INPUT_CLI_REF: ${{ inputs.cli-ref }}
+        INPUT_CLI_VERSION: ${{ inputs.cli-version }}
+      run: bash "${{ github.action_path }}/../scripts/install-cli.sh"
+    - id: run
+      shell: bash
+      env:
+        INPUT_CONFIG: ${{ inputs.config }}
+        INPUT_CONTRACT: ${{ inputs.contract }}
+        INPUT_RPC_URL: ${{ inputs.rpc-url }}
+        INPUT_WARN_DAYS: ${{ inputs.warn-days }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_CLI_VERSION: ${{ inputs.cli-version }}
+        INPUT_CLI_PATH: ${{ steps.cli.outputs.path }}
+      run: bash "${{ github.action_path }}/../scripts/run.sh" check

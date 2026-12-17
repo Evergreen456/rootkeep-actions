@@ -1,0 +1,33 @@
+name: Rootkeep extend
+description: Extend the TTL of Soroban contract storage entries that are running low. Needs ROOTKEEP_SECRET in env.
+inputs:
+  config: { description: Path to rootkeep.yaml, required: false, default: "" }
+  contract: { description: Contract id (C...) to limit the run to, required: false, default: "" }
+  rpc-url: { description: Stellar RPC URL (overrides config), required: false, default: "" }
+  to-days: { description: "Extend entries to live this many days (default: targetDays from config, else 180)", required: false, default: "" }
+  max-fee: { description: Abort a batch whose simulated fee (stroops) exceeds this, required: false, default: "100000" }
+  dry-run: { description: Simulate only, required: false, default: "true" }
+  cli-ref: { description: "Branch, tag or commit SHA of Evergreen456/rootkeep-cli to build from source", required: false, default: "main" }
+  cli-version: { description: "Use this published rootkeep version from npm instead of building from source", required: false, default: "" }
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with: { node-version: 24 }
+    - id: cli
+      shell: bash
+      env:
+        INPUT_CLI_REF: ${{ inputs.cli-ref }}
+        INPUT_CLI_VERSION: ${{ inputs.cli-version }}
+      run: bash "${{ github.action_path }}/../scripts/install-cli.sh"
+    - shell: bash
+      env:
+        INPUT_CONFIG: ${{ inputs.config }}
+        INPUT_CONTRACT: ${{ inputs.contract }}
+        INPUT_RPC_URL: ${{ inputs.rpc-url }}
+        INPUT_TO_DAYS: ${{ inputs.to-days }}
+        INPUT_MAX_FEE: ${{ inputs.max-fee }}
+        INPUT_DRY_RUN: ${{ inputs.dry-run }}
+        INPUT_CLI_VERSION: ${{ inputs.cli-version }}
+        INPUT_CLI_PATH: ${{ steps.cli.outputs.path }}
+      run: bash "${{ github.action_path }}/../scripts/run.sh" extend
