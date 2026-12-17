@@ -1,0 +1,22 @@
+# Copy to .github/workflows/rootkeep.yml in your repository, next to an rootkeep.yaml.
+# Replace @main with a commit SHA to pin what runs next to your key.
+name: Rootkeep
+on:
+  schedule: [{ cron: "0 6 * * *" }]
+  workflow_dispatch: {}
+permissions: { contents: read }
+jobs:
+  ttl:
+    runs-on: ubuntu-latest
+    env:
+      STELLAR_RPC_URL: https://soroban-testnet.stellar.org
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Evergreen456/rootkeep-actions/check@main
+        with: { config: rootkeep.yaml, fail-on: expired }
+      - uses: Evergreen456/rootkeep-actions/extend@main
+        if: ${{ vars.ROOTKEEP_AUTO_EXTEND == 'true' }}
+        # Dry run is the default. Set dry-run to "false" once the output looks right.
+        with: { config: rootkeep.yaml, max-fee: "50000000", dry-run: "true" }
+        env:
+          ROOTKEEP_SECRET: ${{ secrets.ROOTKEEP_SECRET }}
